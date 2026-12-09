@@ -23,8 +23,8 @@ The legacy fixed-form Fortran 77 implementation ([`quadthsh_legacy.for`](quadths
    - Organized into seven cohesive modules inside [`quadthsh.f90`](quadthsh.f90):
      - `bem_constants`: Standard 64-bit precision (`real64`), physical/mathematical constants, and Gauss–Legendre quadrature tables.
      - `bem_types`: Derived types (`bem_model_t`, `elem_gauss_data_t`) encapsulating mesh topology, boundary conditions, and precomputed quadrature data.
-     - `bem_geometry`: Biquadratic 9-node quadrilateral (`quad9`) and 6-node triangular (`tri6`) shape functions, surface tangent cross-product normals/Jacobians ($\mathbf{n} = (\mathbf{t}_{1} \times \mathbf{t}_{2}) / \lVert \mathbf{t}_{1} \times \mathbf{t}_{2} \rVert$), and parallel Gauss-point precomputation.
-     - `bem_kernels`: 3D Helmholtz ($u^{\ast}$, $q^{\ast}$) and static Laplace ($q_{s}^{\ast}$) fundamental solutions, regular Gauss integration, and Lachat–Watson polar sub-triangle singular integration (analytically canceling the $1/r$ weak singularity).
+     - `bem_geometry`: Biquadratic 9-node quadrilateral (`quad9`) and 6-node triangular (`tri6`) shape functions, surface tangent cross-product normals/Jacobians ($\mathbf{n} = (\mathbf{t_1} \times \mathbf{t_2}) / \lVert \mathbf{t_1} \times \mathbf{t_2} \rVert$), and parallel Gauss-point precomputation.
+     - `bem_kernels`: 3D Helmholtz ($u^{\ast}$, $q^{\ast}$) and static Laplace ($q_s^{\ast}$) fundamental solutions, regular Gauss integration, and Lachat–Watson polar sub-triangle singular integration (analytically canceling the $1/r$ weak singularity).
      - `bem_assembly`: Explicit separation between assembling the global influence matrices $[H]$ and $[G]$ and applying boundary conditions ($[H]\lbrace u \rbrace = [G]\lbrace q \rbrace \Rightarrow [A]\lbrace x \rbrace = \lbrace b \rbrace$).
      - `bem_solver`: Explicit Fortran 2008 `interface` to LAPACK's `ZGESV` complex dense linear solver.
      - `bem_io_and_postproc`: `newunit`-based file I/O, internal-point evaluation, and tracked-node spectral response exporter.
@@ -93,7 +93,7 @@ $$
 u^{\ast}(\boldsymbol{\xi}, \mathbf{x}) = \frac{e^{-i k r}}{4\pi r}, \qquad q^{\ast}(\boldsymbol{\xi}, \mathbf{x}) = \frac{\partial u^{\ast}}{\partial n} = \frac{(-i k r - 1) e^{-i k r}}{4\pi r^{2}} \frac{\partial r}{\partial n}, \qquad r = \lVert \mathbf{x} - \boldsymbol{\xi} \rVert
 $$
 
-Free-term diagonal coefficients $H_{ii}$ (which include the geometric jump term $c(\boldsymbol{\xi}_{i})$ at smooth faces, edges, and corners) are computed indirectly by subtracting the static Laplace normal derivative kernel $q_{s}^{\ast} = -\frac{1}{4\pi r^{2}}\frac{\partial r}{\partial n}$ (constant-potential condition). Discretizing $\Gamma$ into $N_{e}$ quadratic elements produces $[H]\lbrace u \rbrace = [G]\lbrace q \rbrace$, which after applying Dirichlet ($u = \bar{u}$, `KODE = 0`) and Neumann ($q = \bar{q}$, `KODE = 1`) boundary conditions forms the dense complex system $[A]\lbrace x \rbrace = \lbrace b \rbrace$.
+Free-term diagonal coefficients $H_{ii}$ (which include the geometric jump term $c(\boldsymbol{\xi_i})$ at smooth faces, edges, and corners) are computed indirectly by subtracting the static Laplace normal derivative kernel $q_s^{\ast} = -\frac{1}{4\pi r^{2}}\frac{\partial r}{\partial n}$ (constant-potential condition). Discretizing $\Gamma$ into $N_e$ quadratic elements produces $[H]\lbrace u \rbrace = [G]\lbrace q \rbrace$, which after applying Dirichlet ($u = \bar{u}$, `KODE = 0`) and Neumann ($q = \bar{q}$, `KODE = 1`) boundary conditions forms the dense complex system $[A]\lbrace x \rbrace = \lbrace b \rbrace$.
 
 ---
 
