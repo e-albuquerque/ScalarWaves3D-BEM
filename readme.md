@@ -148,29 +148,31 @@ The code is validated against the classic 3D scalar wave benchmark in **Domingue
 - **Geometry**: Cubic domain $[0, L]^{3}$ with side length $L = 6\text{ m}$.
 - **Material Property**: Wave propagation velocity $c = 100\text{ m/s}$.
 - **Boundary Conditions** (configured in [`input_data.py`](input_data.py) and [`cube.geo`](cube.geo)):
-  - **Excited Face (`sup6`, $y = 6\text{ m}$)**: Uniform prescribed normal flux $q_{0} = 50$ (`type = 1`).
+  - **Excited Face (`sup6`, $y = 6\text{ m}$)**: Uniform prescribed normal flux $q_0 = 50$ (`type = 1`).
   - **Clamped Face (`sup5`, $y = 0\text{ m}$)**: Prescribed zero potential $u = 0$ (`type = 0`).
   - **Insulated Lateral Faces (`sup1` at $z = 6\text{ m}$, `sup3` at $z = 0\text{ m}$, `sup2` at $x = 0\text{ m}$, `sup4` at $x = 6\text{ m}$)**: Zero normal flux $q = 0$ (`type = 1`).
-- **Exact 1D Analytical Solution** (propagation along $y \in [0, L]$):
-
-  $$
-  u(y, \omega) = \frac{q_{0}}{k \cos(k L)} \sin(k y), \qquad k = \frac{\omega}{c}
-  $$
-
-  At the excited face ($y = L$), this reduces to $u(L, \omega) = \frac{q_{0}}{k}\tan(k L)$.
-- **Undamped Analytical Resonance Frequencies** ($\cos(k L) = 0$, corresponding to $L = \frac{(2n-1)\lambda}{4}$):
-
-  $$
-  \omega_{n} = \frac{(2n - 1)\pi c}{2 L}, \quad n = 1, 2, 3, \dots \implies \omega_{1} = \frac{100\pi}{12} \approx 26.18\text{ rad/s}
-  $$
-
-  Higher odd harmonics occur at $3\omega_{1} \approx 78.54\text{ rad/s}$, $5\omega_{1} \approx 130.90\text{ rad/s}$, and $7\omega_{1} \approx 183.26\text{ rad/s}$.
 - **Current Mesh Discretization** ([`cube.geo`](cube.geo) with `Transfinite Curve = 4`):
   - **54** quadratic 9-node Lagrangian quadrilateral boundary elements (`quad9`, $3 \times 3 = 9$ elements per face).
   - **218** boundary collocation nodes.
   - **1** internal evaluation point at $(3, 3, 3)\text{ m}$.
   - **Tracked boundary node**: Node `211` at $(3, 3, 6)\text{ m}$ ($y = 3\text{ m} = L/2$).
-  - **Spectral sweep**: **100** frequencies linearly spaced in $\omega \in [0, 200]\text{ rad/s}$ ($\omega / \omega_{1} \in [0, 7.64]$).
+  - **Spectral sweep**: **100** frequencies linearly spaced in $\omega \in [0, 200]\text{ rad/s}$ ($\omega / \omega_1 \in [0, 7.64]$).
+
+### Exact 1D Analytical Solution & Resonance Frequencies
+
+Along the propagation axis $y \in [0, L]$, the exact time-harmonic 1D Helmholtz response is:
+
+$$
+u(y, \omega) = \frac{q_0}{k \cos(k L)} \sin(k y), \qquad k = \frac{\omega}{c}
+$$
+
+At the excited face ($y = L$), this reduces to $u(L, \omega) = \frac{q_0}{k}\tan(k L)$. Undamped natural resonance frequencies occur when $\cos(k L) = 0$ (corresponding to $L = \frac{(2n - 1)\lambda}{4}$):
+
+$$
+\omega_n = \frac{(2n - 1)\pi c}{2 L}, \qquad n = 1, 2, 3, \ldots \quad \Rightarrow \quad \omega_1 = \frac{100\pi}{12} \approx 26.18\text{ rad/s}
+$$
+
+Higher odd harmonics occur at $3\omega_1 \approx 78.54\text{ rad/s}$, $5\omega_1 \approx 130.90\text{ rad/s}$, and $7\omega_1 \approx 183.26\text{ rad/s}$.
 
 ---
 
