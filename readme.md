@@ -23,9 +23,9 @@ The legacy fixed-form Fortran 77 implementation ([`quadthsh_legacy.for`](quadths
    - Organized into seven cohesive modules inside [`quadthsh.f90`](quadthsh.f90):
      - `bem_constants`: Standard 64-bit precision (`real64`), physical/mathematical constants, and Gauss–Legendre quadrature tables.
      - `bem_types`: Derived types (`bem_model_t`, `elem_gauss_data_t`) encapsulating mesh topology, boundary conditions, and precomputed quadrature data.
-     - `bem_geometry`: Biquadratic 9-node quadrilateral (`quad9`) and 6-node triangular (`tri6`) shape functions, surface tangent cross-product normals/Jacobians ($\mathbf{n} = (\mathbf{t}_1 \times \mathbf{t}_2)/\|\mathbf{t}_1 \times \mathbf{t}_2\|$), and parallel Gauss-point precomputation.
-     - `bem_kernels`: 3D Helmholtz ($u^*, q^*$) and static Laplace ($q_s^*$) fundamental solutions, regular Gauss integration, and Lachat–Watson polar sub-triangle singular integration (analytically canceling the $1/r$ weak singularity).
-     - `bem_assembly`: Explicit separation between assembling the global influence matrices $[H]$ and $[G]$ and applying boundary conditions ($[H]\{u\} = [G]\{q\} \Rightarrow [A]\{x\} = \{b\}$).
+     - `bem_geometry`: Biquadratic 9-node quadrilateral (`quad9`) and 6-node triangular (`tri6`) shape functions, surface tangent cross-product normals/Jacobians ($\mathbf{n} = (\mathbf{t}_{1} \times \mathbf{t}_{2}) / \lVert \mathbf{t}_{1} \times \mathbf{t}_{2} \rVert$), and parallel Gauss-point precomputation.
+     - `bem_kernels`: 3D Helmholtz ($u^{\ast}$, $q^{\ast}$) and static Laplace ($q_{s}^{\ast}$) fundamental solutions, regular Gauss integration, and Lachat–Watson polar sub-triangle singular integration (analytically canceling the $1/r$ weak singularity).
+     - `bem_assembly`: Explicit separation between assembling the global influence matrices $[H]$ and $[G]$ and applying boundary conditions ($[H]\lbrace u \rbrace = [G]\lbrace q \rbrace \Rightarrow [A]\lbrace x \rbrace = \lbrace b \rbrace$).
      - `bem_solver`: Explicit Fortran 2008 `interface` to LAPACK's `ZGESV` complex dense linear solver.
      - `bem_io_and_postproc`: `newunit`-based file I/O, internal-point evaluation, and tracked-node spectral response exporter.
    - Complete elimination of `COMMON` blocks, implicit typing (`implicit none` everywhere), and arithmetic `IF` / `GO TO` statements.
@@ -36,7 +36,7 @@ The legacy fixed-form Fortran 77 implementation ([`quadthsh_legacy.for`](quadths
    - Parallelizes the assembly of $[H]$ and $[G]$ over boundary collocation nodes (`!$omp parallel do schedule(dynamic)`), using thread-private row buffers (`h_row`) to eliminate race conditions, locking overhead, and column-major false sharing.
    - Parallelizes potential evaluation across internal domain points.
 4. **High-Performance Linear Algebra (LAPACK `ZGESV`)**:
-   - Solves the dense, non-symmetric complex system $[A]\{x\} = \{b\}$ via LAPACK `ZGESV` ($P A = L U$ factorization with partial pivoting and Level-3 BLAS block updates).
+   - Solves the dense, non-symmetric complex system $[A]\lbrace x \rbrace = \lbrace b \rbrace$ via LAPACK `ZGESV` ($P A = L U$ factorization with partial pivoting and Level-3 BLAS block updates).
 5. **Portable Standard 64-Bit Precision**:
    - Uses Fortran 2008 `iso_fortran_env` (`real64` / `complex(real64)`) directly in source code without relying on non-standard compiler precision flags.
 6. **Gmsh & Python Pre/Post-Processing Pipeline**:
@@ -77,17 +77,23 @@ ScalarWaves3D/
 
 Time-harmonic scalar wave propagation in a homogeneous 3D domain $\Omega$ with boundary $\Gamma$ and wave speed $c$ is governed by the **Helmholtz equation**:
 
-$$\nabla^2 u(\mathbf{x}) + k^2 u(\mathbf{x}) = 0, \qquad k = \frac{\omega}{c}$$
+$$
+\nabla^{2} u(\mathbf{x}) + k^{2} u(\mathbf{x}) = 0, \qquad k = \frac{\omega}{c}
+$$
 
 where $u(\mathbf{x})$ is the complex scalar potential (or anti-plane displacement), $\omega$ is the angular frequency, and $k$ is the wavenumber. Applying Green's second identity yields the **Boundary Integral Equation (BIE)** for a source/collocation point $\boldsymbol{\xi} \in \Gamma$:
 
-$$c(\boldsymbol{\xi})\,u(\boldsymbol{\xi}) + \int_{\Gamma} q^*(\boldsymbol{\xi}, \mathbf{x})\,u(\mathbf{x})\,d\Gamma(\mathbf{x}) = \int_{\Gamma} u^*(\boldsymbol{\xi}, \mathbf{x})\,q(\mathbf{x})\,d\Gamma(\mathbf{x})$$
+$$
+c(\boldsymbol{\xi}) u(\boldsymbol{\xi}) + \int_{\Gamma} q^{\ast}(\boldsymbol{\xi}, \mathbf{x}) u(\mathbf{x}) \mspace{3mu} \mathrm{d}\Gamma(\mathbf{x}) = \int_{\Gamma} u^{\ast}(\boldsymbol{\xi}, \mathbf{x}) q(\mathbf{x}) \mspace{3mu} \mathrm{d}\Gamma(\mathbf{x})
+$$
 
 where $q(\mathbf{x}) = \frac{\partial u}{\partial n}(\mathbf{x})$ is the outward normal flux (surface traction), and the 3D time-harmonic fundamental solutions are:
 
-$$u^*(\boldsymbol{\xi}, \mathbf{x}) = \frac{e^{-i k r}}{4\pi r}, \qquad q^*(\boldsymbol{\xi}, \mathbf{x}) = \frac{\partial u^*}{\partial n} = \frac{(-i k r - 1)\,e^{-i k r}}{4\pi r^2}\,\frac{\partial r}{\partial n}, \qquad r = \|\mathbf{x} - \boldsymbol{\xi}\|$$
+$$
+u^{\ast}(\boldsymbol{\xi}, \mathbf{x}) = \frac{e^{-i k r}}{4\pi r}, \qquad q^{\ast}(\boldsymbol{\xi}, \mathbf{x}) = \frac{\partial u^{\ast}}{\partial n} = \frac{(-i k r - 1) e^{-i k r}}{4\pi r^{2}} \frac{\partial r}{\partial n}, \qquad r = \lVert \mathbf{x} - \boldsymbol{\xi} \rVert
+$$
 
-Free-term diagonal coefficients $H_{ii}$ (which include the geometric jump term $c(\boldsymbol{\xi}_i)$ at smooth faces, edges, and corners) are computed indirectly by subtracting the static Laplace normal derivative kernel $q_s^* = -\frac{1}{4\pi r^2}\frac{\partial r}{\partial n}$ (constant-potential condition). Discretizing $\Gamma$ into $N_e$ quadratic elements produces $[H]\{u\} = [G]\{q\}$, which after applying Dirichlet ($u = \bar{u}$, `KODE = 0`) and Neumann ($q = \bar{q}$, `KODE = 1`) boundary conditions forms the dense complex system $[A]\{x\} = \{b\}$.
+Free-term diagonal coefficients $H_{ii}$ (which include the geometric jump term $c(\boldsymbol{\xi}_{i})$ at smooth faces, edges, and corners) are computed indirectly by subtracting the static Laplace normal derivative kernel $q_{s}^{\ast} = -\frac{1}{4\pi r^{2}}\frac{\partial r}{\partial n}$ (constant-potential condition). Discretizing $\Gamma$ into $N_{e}$ quadratic elements produces $[H]\lbrace u \rbrace = [G]\lbrace q \rbrace$, which after applying Dirichlet ($u = \bar{u}$, `KODE = 0`) and Neumann ($q = \bar{q}$, `KODE = 1`) boundary conditions forms the dense complex system $[A]\lbrace x \rbrace = \lbrace b \rbrace$.
 
 ---
 
@@ -139,24 +145,32 @@ mingw32-make help            # List all available Makefile targets
 
 The code is validated against the classic 3D scalar wave benchmark in **Dominguez (1993, Section 3.5, Figures 3.10–3.12)**:
 
-- **Geometry**: Cubic domain $[0, L]^3$ with side length $L = 6\text{ m}$.
+- **Geometry**: Cubic domain $[0, L]^{3}$ with side length $L = 6\text{ m}$.
 - **Material Property**: Wave propagation velocity $c = 100\text{ m/s}$.
 - **Boundary Conditions** (configured in [`input_data.py`](input_data.py) and [`cube.geo`](cube.geo)):
-  - **Excited Face (`sup6`, $y = 6\text{ m}$)**: Uniform prescribed normal flux $q_0 = 50$ (`type = 1`).
+  - **Excited Face (`sup6`, $y = 6\text{ m}$)**: Uniform prescribed normal flux $q_{0} = 50$ (`type = 1`).
   - **Clamped Face (`sup5`, $y = 0\text{ m}$)**: Prescribed zero potential $u = 0$ (`type = 0`).
   - **Insulated Lateral Faces (`sup1` at $z = 6\text{ m}$, `sup3` at $z = 0\text{ m}$, `sup2` at $x = 0\text{ m}$, `sup4` at $x = 6\text{ m}$)**: Zero normal flux $q = 0$ (`type = 1`).
 - **Exact 1D Analytical Solution** (propagation along $y \in [0, L]$):
-  $$u(y, \omega) = \frac{q_0}{k \cos(k L)} \sin(k y), \qquad k = \frac{\omega}{c}$$
-  At the excited face ($y = L$), this reduces to $u(L, \omega) = \frac{q_0}{k}\tan(k L)$.
+
+  $$
+  u(y, \omega) = \frac{q_{0}}{k \cos(k L)} \sin(k y), \qquad k = \frac{\omega}{c}
+  $$
+
+  At the excited face ($y = L$), this reduces to $u(L, \omega) = \frac{q_{0}}{k}\tan(k L)$.
 - **Undamped Analytical Resonance Frequencies** ($\cos(k L) = 0$, corresponding to $L = \frac{(2n-1)\lambda}{4}$):
-  $$\omega_n = \frac{(2n - 1)\pi c}{2 L}, \quad n = 1, 2, 3, \dots \implies \omega_1 = \frac{100\pi}{12} \approx 26.18\text{ rad/s}$$
-  Higher odd harmonics occur at $3\omega_1 \approx 78.54\text{ rad/s}$, $5\omega_1 \approx 130.90\text{ rad/s}$, and $7\omega_1 \approx 183.26\text{ rad/s}$.
+
+  $$
+  \omega_{n} = \frac{(2n - 1)\pi c}{2 L}, \quad n = 1, 2, 3, \dots \implies \omega_{1} = \frac{100\pi}{12} \approx 26.18\text{ rad/s}
+  $$
+
+  Higher odd harmonics occur at $3\omega_{1} \approx 78.54\text{ rad/s}$, $5\omega_{1} \approx 130.90\text{ rad/s}$, and $7\omega_{1} \approx 183.26\text{ rad/s}$.
 - **Current Mesh Discretization** ([`cube.geo`](cube.geo) with `Transfinite Curve = 4`):
   - **54** quadratic 9-node Lagrangian quadrilateral boundary elements (`quad9`, $3 \times 3 = 9$ elements per face).
   - **218** boundary collocation nodes.
   - **1** internal evaluation point at $(3, 3, 3)\text{ m}$.
   - **Tracked boundary node**: Node `211` at $(3, 3, 6)\text{ m}$ ($y = 3\text{ m} = L/2$).
-  - **Spectral sweep**: **100** frequencies linearly spaced in $\omega \in [0, 200]\text{ rad/s}$ ($\omega / \omega_1 \in [0, 7.64]$).
+  - **Spectral sweep**: **100** frequencies linearly spaced in $\omega \in [0, 200]\text{ rad/s}$ ($\omega / \omega_{1} \in [0, 7.64]$).
 
 ---
 
@@ -195,14 +209,14 @@ Run [`posproc.py`](posproc.py) to print the pointwise relative error table and g
 
 ## 📈 Validation Results
 
-The dynamic potential/displacement amplitude $|u|$ at the monitored node $(3, 3, 6)\text{ m}$ ($Y = 3\text{ m}$) is compared against the exact 1D analytical Helmholtz solution across $\omega / \omega_1 \in [0, 7.64]$:
+The dynamic potential/displacement amplitude $|u|$ at the monitored node $(3, 3, 6)\text{ m}$ ($Y = 3\text{ m}$) is compared against the exact 1D analytical Helmholtz solution across $\omega / \omega_{1} \in [0, 7.64]$:
 
 ![Dynamic Response Comparison: 3D BEM vs 1D Analytical Solution](result_plot.png)
 
 ### Key Observations:
-- **Static limit ($\omega \to 0$)**: Converges to the exact static linear potential $u(y = 3\text{ m}, 0) = q_0 \cdot y = 150.0$ (`149.9998` in 3D BEM — relative error `< 0.0002%`).
-- **Resonance capture ($\omega / \omega_1 = 1, 3, 5, 7$)**: With 9 quadratic `quad9` elements per face (54 elements total), all four undamped resonance asymptotes up to $\omega = 200\text{ rad/s}$ ($\omega_1 \approx 26.18$, $3\omega_1 \approx 78.54$, $5\omega_1 \approx 130.90$, and $7\omega_1 \approx 183.26\text{ rad/s}$) align closely with the analytical poles.
-- **Nodal anti-resonance ($\omega / \omega_1 = 4$)**: Accurately reproduces the standing-wave node $|u(L/2)| = 0$ at $k L = 2\pi$ ($\omega \approx 104.72\text{ rad/s}$).
+- **Static limit ($\omega \to 0$)**: Converges to the exact static linear potential $u(y = 3\text{ m}, 0) = q_{0} \cdot y = 150.0$ (`149.9998` in 3D BEM — relative error `< 0.0002%`).
+- **Resonance capture ($\omega / \omega_{1} = 1, 3, 5, 7$)**: With 9 quadratic `quad9` elements per face (54 elements total), all four undamped resonance asymptotes up to $\omega = 200\text{ rad/s}$ ($\omega_{1} \approx 26.18$, $3\omega_{1} \approx 78.54$, $5\omega_{1} \approx 130.90$, and $7\omega_{1} \approx 183.26\text{ rad/s}$) align closely with the analytical poles.
+- **Nodal anti-resonance ($\omega / \omega_{1} = 4$)**: Accurately reproduces the standing-wave node $|u(L/2)| = 0$ at $k L = 2\pi$ ($\omega \approx 104.72\text{ rad/s}$).
 
 ---
 
